@@ -14,5 +14,6 @@ data "openstack_compute_flavor_v2" "vis-flavor_main" {
 }
 
 data "openstack_compute_flavor_v2" "vis-flavor_worker" {
-  name = var.vis-flavor_worker
+  count = local.worker_node_count > 0 ? 1 : 0
+  name  = var.vis-flavor_worker
 }
