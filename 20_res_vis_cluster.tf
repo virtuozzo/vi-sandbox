@@ -8,6 +8,7 @@ locals {
     password_root          = var.vis-password_root
     password_admin         = var.vis-password_admin
     cluster_name           = local.cluster_name
+    cluster_node_count     = local.mn_count + local.worker_node_count
   }
 }
 

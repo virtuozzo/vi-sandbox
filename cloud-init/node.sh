@@ -40,7 +40,7 @@ get_token() {
     if [ -z "$token" ]; then
       echo "Attempt $count/$max_retries: Token not received. Retrying in $retry_delay seconds..."
       count=$((count + 1))
-      retry_delay=$((retry_delay * 1.5))
+      retry_delay=$((retry_delay * 3 / 2))
       sleep $retry_delay
     else
       echo "Token received on attempt $count."
@@ -370,10 +370,9 @@ node1_wait_unassigned_zero() {
 
 node1_post_storage_extras() {
   if [[ "$LAB_TRACK" == "operations" ]] || [[ "$LAB_TRACK" == "vzsup" ]]; then
-    remove_ipv4_from_iface eth3 "node1.vstoragedomain"
-    remove_ipv4_from_iface eth3 "node2.vstoragedomain"
-    remove_ipv4_from_iface eth3 "node3.vstoragedomain"
-    remove_ipv4_from_iface eth3 "node4.vstoragedomain"
+    for i in $(seq 1 ${cluster_node_count}); do
+      remove_ipv4_from_iface eth3 "node$i.vstoragedomain"
+    done
   else
     vinfra --vinfra-password ${password_admin} \
             domain create --description "autocreated for lab env" --enable "WonderSI" -f value
