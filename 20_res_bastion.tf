@@ -34,6 +34,11 @@ resource "openstack_compute_instance_v2" "bastion" {
     name        = openstack_networking_network_v2.lab-public_net.name
     fixed_ip_v4 = "10.0.102.250"
   }
+
+  # Fixed IP addresses need the subnets, and the network IDs alone do not make Terraform wait for them.
+  depends_on = [
+    openstack_networking_subnet_v2.lab-public_net-subnet,
+  ]
 }
 
 resource "openstack_networking_floatingip_v2" "bastion_float" {

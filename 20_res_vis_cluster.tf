@@ -86,4 +86,12 @@ resource "openstack_compute_instance_v2" "vis-nodes" {
       )
     )
   ])
+
+  # Fixed IP addresses need the subnets, and the network IDs alone do not make Terraform wait for them.
+  depends_on = [
+    openstack_networking_subnet_v2.lab-storage_net-subnet,
+    openstack_networking_subnet_v2.lab-private_net-subnet,
+    openstack_networking_subnet_v2.lab-public_net-subnet,
+    openstack_networking_subnet_v2.lab-vm_public_net-subnet,
+  ]
 }
