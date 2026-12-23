@@ -57,8 +57,9 @@ retry() {
   local retries=8
   local count=1
   local wait
-  local cmd="$@"
-  local error_output_file=$(mktemp)
+  local cmd="$*"
+  local error_output_file
+  error_output_file=$(mktemp)
 
   until { "$@" > >(tee >(cat)) 2> >(tee >(cat) >&2) ;} 1>"$error_output_file" ; do
     exit=$?
@@ -268,13 +269,11 @@ node1_start_backend_register() {
 
 node1_cluster_networks_and_traffic() {
   lab_log INFO "Creating additional infrastructure networks..."
-  if [[ "$LAB_TRACK" == "operations" ]] || [[ "$LAB_TRACK" == "vzsup" ]]; then
-    vinfra --vinfra-password ${password_admin} cluster network create Storage
+  vinfra --vinfra-password ${password_admin} cluster network create Storage
+  lab_log INFO "Created Storage network"
+  if cluster_compute_enabled; then
     vinfra --vinfra-password ${password_admin} cluster network create VM_Public
-    lab_log INFO "Created Storage and VM_public network"
-  else
-    vinfra --vinfra-password ${password_admin} cluster network create Storage
-    lab_log INFO "Created Storage network"
+    lab_log INFO "Created VM_Public network"
   fi
 
   lab_log INFO "Reassigning network interfaces to correct networks"
@@ -304,22 +303,18 @@ node1_cluster_networks_and_traffic() {
 
 node1_wait_installing_dns_sleep() {
   lab_log INFO "Checking if local node is in installing state..."
-  until vinfra node show node1 | grep -q is_installing.*False
-    do
+  until vinfra --vinfra-password ${password_admin} node show node1 | grep -q 'is_installing.*False'
+  do
     lab_log DEBUG "Waiting for local node to report installation complete..."
     sleep 10
-    done
+  done
   lab_log INFO "Local node is no longer in installing state."
 
   lab_log INFO "Configuring cluster DNS settings..."
   vinfra --vinfra-password ${password_admin} cluster settings dns set --nameservers "8.8.8.8,1.1.1.1"
 
-  if [[ "$LAB_TRACK" == "operations" ]] || [[ "$LAB_TRACK" == "vzsup" ]]; then
-    lab_log INFO "Waiting 120 sec. for disks to initialize before deploying storage cluster."
-    sleep 120
-  else
-    sleep 120
-  fi
+  lab_log INFO "Waiting 120 sec. for disks to initialize before deploying storage cluster."
+  sleep 120
 }
 
 node1_create_storage_cluster() {
@@ -348,23 +343,15 @@ node1_create_storage_cluster() {
 }
 
 node1_wait_ifaces_ready() {
-  if [[ "$LAB_TRACK" == "operations" ]] || [[ "$LAB_TRACK" == "vzsup" ]]; then
-    no_ip_interfaces=$(vinfra node iface list --all | grep -v eth3 | grep \\[\\] | wc -l)
-    while [ "0" != "$no_ip_interfaces" ]
-    do
-    lab_log DEBUG "There are $no_ip_interfaces with no IP addresses, waiting..."
+  # eth3 (VM_Public, compute tracks only) is meant to end up without an IP address.
+  local no_ip_interfaces
+  while true
+  do
+    no_ip_interfaces=$(vinfra --vinfra-password ${password_admin} node iface list --all | grep -v eth3 | grep -c '\[\]' || true)
+    [ "$no_ip_interfaces" = "0" ] && break
+    lab_log DEBUG "There are $no_ip_interfaces interfaces with no IP addresses, waiting..."
     sleep 10
-    no_ip_interfaces=$(vinfra node iface list --all | grep \\[\\] | wc -l)
-    done
-  else
-    no_ip_interfaces=$(vinfra node iface list --all | grep \\[\\] | wc -l)
-    while [ "0" != "$no_ip_interfaces" ]
-    do
-    lab_log DEBUG "There are $no_ip_interfaces with no IP addresses, waiting..."
-    sleep 10
-    no_ip_interfaces=$(vinfra node iface list --all | grep \\[\\] | wc -l)
-    done
-  fi
+  done
 }
 
 node1_wait_all_registered() {
@@ -478,7 +465,7 @@ join_node_register_and_assign() {
   get_token
 
   lab_log INFO "Registering in the cluster..."
-  /usr/libexec/vstorage-ui-agent/bin/register-storage-node.sh -m ${mn_ip} -t "$token" -x eth2
+  retry /usr/libexec/vstorage-ui-agent/bin/register-storage-node.sh -m ${mn_ip} -t "$token" -x eth2
   lab_log INFO "Registering in the cluster...done"
 
   lab_log INFO "Reassigning network interfaces to correct networks"
@@ -486,7 +473,6 @@ join_node_register_and_assign() {
   assign_iface eth1 Private
   assign_iface eth2 Public
   cluster_compute_enabled && assign_iface eth3 VM_Public
-  lab_log DEBUG "Waiting 15 seconds for DB to update"
 }
 
 join_node_wait_and_join() {
@@ -527,7 +513,9 @@ node1_main() {
   node1_wait_unassigned_zero
   node1_post_storage_extras
   node1_ha_setup
-  cluster_compute_enabled && node1_compute_setup
+  if cluster_compute_enabled; then
+    node1_compute_setup
+  fi
 }
 
 join_node_main() {
@@ -550,3 +538,4 @@ if [ "$(hostname)" = "node1.lab" ]; then
 else
   join_node_main
 fi
+lab_log INFO "Deployment complete on $(hostname)."

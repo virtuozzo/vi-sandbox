@@ -54,24 +54,6 @@ bastion_banner_and_motd() {
   systemctl restart getty@tty1.service
 }
 
-bastion_apt_enable_firmware_components() {
-  lab_log INFO "Ensuring apt sources include contrib, non-free, and non-free-firmware where needed"
-  if grep -Rqs 'non-free-firmware' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
-    lab_log INFO "non-free-firmware already referenced in apt sources"
-    return 0
-  fi
-  if [ -f /etc/apt/sources.list.d/debian.sources ]; then
-    sed -i \
-      -e 's/^Components: main$/Components: main contrib non-free non-free-firmware/' \
-      -e 's/^Components: main contrib$/Components: main contrib non-free non-free-firmware/' \
-      -e 's/^Components: main contrib non-free$/Components: main contrib non-free non-free-firmware/' \
-      /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
-  fi
-  if grep -q '^deb ' /etc/apt/sources.list 2>/dev/null; then
-    sed -i 's/ main$/ main contrib non-free non-free-firmware/' /etc/apt/sources.list
-  fi
-}
-
 bastion_bootstrap_base_packages() {
   run_apt "apt-get update -eany -q" "apt metadata refresh (bootstrap)"
   run_apt "apt-get install -y -q sudo ca-certificates" "sudo and CA certs before creating student user"
@@ -160,8 +142,7 @@ bastion_install_desktop_packages() {
     xrdp xorgxrdp \
     firefox-esr \
     python3 python3-pip python3-venv pipx \
-    locales-all \
-    firmware-linux" "XFCE, LightDM, Xorg input drivers, SPICE/QEMU agents, RDP, Firefox, Python, locales, firmware"
+    locales-all" "XFCE, LightDM, Xorg input drivers, SPICE/QEMU agents, RDP, Firefox, Python, locales"
 }
 
 bastion_locales_and_ssh_client_quirks() {
@@ -275,7 +256,6 @@ bastion_finalize_or_fail() {
 # Main: order of operations — customization steps run top to bottom.
 # -----------------------------------------------------------------------------
 bastion_banner_and_motd
-bastion_apt_enable_firmware_components
 bastion_bootstrap_base_packages
 bastion_student_and_ssh
 track_is_s3 && bastion_s3_extras
