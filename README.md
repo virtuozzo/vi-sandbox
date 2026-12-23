@@ -46,7 +46,7 @@ The repository contains:
 - Terraform plan files, ending with `.tf` extension.
 - Cloud-init scripts under [`cloud-init/`](cloud-init/): [`node.sh`](cloud-init/node.sh) (Virtuozzo cluster nodes) and [`bastion.sh`](cloud-init/bastion.sh) (**Debian 13** bastion: XFCE, xrdp), with bastion behavior gated by **`lab_track`** (Terraform also prepends [`_lab_log.sh`](cloud-init/_lab_log.sh) for shared logging).
 - `openstack-creds.sh.example` — template for the cloud credentials file (copy to `openstack-creds.sh`, then source).
-- Auxiliary files for students, including `WonderSI_Logos.zip`.
+- Auxiliary files for students, including `WonderSi_Logos.zip`.
 
 Terraform plan files follow this naming scheme:
 - [`00_vars_lab_track.tf`](00_vars_lab_track.tf) — student/operator variables in file order: **`lab_track`**; VIS image, flavors, storage; **`external_network-name`**; bastion image, flavor, storage; **`ssh_key`**; then **`locals.lab_track_profiles`** at the bottom of the file.
@@ -99,13 +99,17 @@ Aligned with default flavors after a single **`terraform apply`**: bastion (2 vC
 The project you are working with must have the following images:
 
 - Virtuozzo Infrastructure ISO image
-  - https://repo.virtuozzo.com/vz-platform/releases/hci-7.3.0-185/x86_64/iso/vz-platform-7.3.0-185.iso
+  - https://repo.virtuozzo.com/vz-platform/releases/hci-8.0.0-420/x86_64/iso/vz-platform-8.0.0-420.iso
+  - Size: `8207966208` bytes
+  - MD5: `7580ca4b84fb9d81badfc8dde7f7d0dc`
 - Virtuozzo Infrastructure QCOW2 image
-  - https://downloads.virtuozzo.com/vzlinux-iso-hci-7.3.0-185.qcow2
+  - https://downloads.virtuozzo.com/vzlinux-iso-hci-8.0.0-420.qcow2
+  - Size: `13969129472` bytes
+  - MD5: `eed68c4bf0ef5f729ee11b38372d6741`
 - Debian 13 **generic cloud** image for the **bastion** VM (Glance name must match **`bastion-image`**, default `Debian-13`)
-  - Official builds: [Debian cloud images — trixie](https://cloud.debian.org/images/cloud/trixie/) (e.g. `debian-13-generic-amd64`). Enable **`contrib`**, **`non-free`**, and **`non-free-firmware`** in apt if your NIC needs non-free firmware; [`cloud-init/bastion.sh`](cloud-init/bastion.sh) attempts to extend `debian.sources` / `sources.list` when `non-free-firmware` is missing.
+  - Official builds: [Debian cloud images — trixie](https://cloud.debian.org/images/cloud/trixie/) (e.g. `debian-13-generic-amd64`).
 
-Please do not use other versions of Virtuozzo Infrastructure images than those intended for this lab, as the deployment script will likely fail to configure them. The **bastion** image must be **Debian 13**-based (cloud-init assumes `apt` and package names from **trixie**); adjust **`bastion-image`** to the exact name in your Glance catalog.
+This version of the lab is intended for Virtuozzo Infrastructure **8.0** (build 8.0.0-420). Please do not use images of other versions, as the deployment script may fail to configure them. The **bastion** image must be **Debian 13**-based (cloud-init assumes `apt` and package names from **trixie**); adjust **`bastion-image`** to the exact name in your Glance catalog.
 
 ## Sandbox provisioning
 
@@ -129,7 +133,7 @@ cd vi-sandbox
 
 Download and install Terraform for your operating system from [Terraform website](https://developer.hashicorp.com/terraform/downloads).
 
-Use **Terraform 0.14.0 or newer** (see `required_version` in the root module). This configuration pins the **OpenStack** provider to **~> 1.48** and **random** to **~> 3.5**; run `terraform init` in the repository root so the correct provider versions are installed.
+Use **Terraform 0.14.0 or newer** (see `required_version` in the root module). This configuration pins the **OpenStack** provider to **~> 1.48.0** and **random** to **~> 3.5.0**; run `terraform init` in the repository root so the provider versions recorded in `.terraform.lock.hcl` are installed.
 
 ### Step 3: Adjust Terraform Variables
 

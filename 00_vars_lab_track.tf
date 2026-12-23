@@ -26,7 +26,7 @@ variable "lab_track" {
 
 variable "vis-image" {
   type        = string
-  default     = "vzlinux-iso-hci-7.3.0-185.qcow2"
+  default     = "vzlinux-iso-hci-8.0.0-420.qcow2"
   description = "Virtuozzo Infrastructure QCOW2 image name or UUID (see vis-image_isUUID)."
 }
 
