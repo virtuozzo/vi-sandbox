@@ -48,7 +48,7 @@ get_token() {
   done
 
   if [ -z "$token" ]; then
-    echo "Failed to obtain token after $max_retries attempts. Exiting."
+    lab_log ERROR "Failed to obtain token from ${mn_ip} after $max_retries attempts. Exiting."
     exit 1
   fi
 }
@@ -118,6 +118,17 @@ housekeeping_host() {
   lab_log INFO "Changing password..."
   echo ${password_root} | passwd --stdin root
   lab_log INFO "Changed password to ${password_root}"
+
+  # VIS 8.0 allows root to log in over SSH only with a key by default, but nodes
+  # join the cluster by logging in to node1 with the root password.
+  lab_log INFO "Allowing root password login over SSH..."
+  mkdir -p /etc/ssh/sshd_config.d
+  cat > /etc/ssh/sshd_config.d/00-lab-root-login.conf <<EOF
+PermitRootLogin yes
+PasswordAuthentication yes
+EOF
+  systemctl reload sshd
+  lab_log INFO "Allowing root password login over SSH...done"
 
   lab_log INFO "Generating new host and machine ID..."
   echo `/usr/bin/openssl rand -hex 8` > /etc/vstorage/host_id
@@ -356,8 +367,32 @@ node1_wait_ifaces_ready() {
   fi
 }
 
+node1_wait_all_registered() {
+  # Unassigned nodes are only visible after they register, so first make sure
+  # that every node of this track has registered.
+  local expected=${cluster_node_count}
+  local timeout=1800
+  local waited=0
+  local registered
+
+  lab_log INFO "Waiting for all $expected nodes to register..."
+  while true
+  do
+    registered=$(vinfra --vinfra-password ${password_admin} node list -f value -c id | grep -c . || true)
+    [ "$registered" -ge "$expected" ] && break
+    if [ "$waited" -ge "$timeout" ]; then
+      lab_log ERROR "Only $registered of $expected nodes registered after $timeout seconds. Check /var/log/deployment.log on the missing nodes. Exiting script."
+      exit 1
+    fi
+    lab_log DEBUG "$registered of $expected nodes registered. waiting..."
+    sleep 10
+    waited=$((waited + 10))
+  done
+  lab_log INFO "Waiting for all $expected nodes to register...done"
+}
+
 node1_wait_unassigned_zero() {
-  lab_log INFO "Waiting for other nodes to register..."
+  lab_log INFO "Waiting for other nodes to join the storage cluster..."
   unassigned_nodes_count=$(vinfra --vinfra-password ${password_admin} node list -f value -c host -c is_assigned | grep -c False || true)
   while [ "0" != "$${unassigned_nodes_count:-0}" ]
   do
@@ -365,7 +400,7 @@ node1_wait_unassigned_zero() {
   sleep 10
   unassigned_nodes_count=$(vinfra --vinfra-password ${password_admin} node list -f value -c host -c is_assigned | grep -c False || true)
   done
-  lab_log INFO "Waiting for other nodes to register...done"
+  lab_log INFO "Waiting for other nodes to join the storage cluster...done"
 }
 
 node1_post_storage_extras() {
@@ -487,6 +522,7 @@ node1_main() {
   node1_cluster_networks_and_traffic
   node1_wait_installing_dns_sleep
   node1_create_storage_cluster
+  node1_wait_all_registered
   node1_wait_ifaces_ready
   node1_wait_unassigned_zero
   node1_post_storage_extras
